@@ -38,3 +38,21 @@ The device token is a prototype authentication mechanism. Keep the app on a trus
 - Thresholds are prototype settings, not clinical diagnostic recommendations.
 - Use Reports to export a selected session as CSV or open the browser print dialog to save a PDF.
 - Data retention removes old browser and backend records based on the configured number of days.
+
+## CVP Virtual Laboratory dashboard bridge
+
+The companion `CVP_Virtual_Lab_Dashboard_Connected.html` is a standalone HTML simulator (downloaded from the project chat). Open it locally in a current browser and run this dashboard server with `npm start`.
+
+1. In the virtual lab, enter the dashboard backend URL (default `http://localhost:4173`) and the `DEVICE_TOKEN` assigned to the server.
+2. Click **Test connection** (checks `GET /api/simulator/status`), then turn on **Stream every 1 second**.
+3. Open the dashboard in another browser tab. In **CVP Simulation**, synthetic readings appear through `GET /api/events`. **Live Measurement** remains reserved for real ESP8266 readings.
+4. All incoming measurements are stored in cmH₂O. The virtual lab sends mmHg and the backend converts it using **1 mmHg = 1.35951 cmH₂O**.
+
+The simulator posts to `POST /api/simulator/readings` with `Authorization: Bearer <DEVICE_TOKEN>`:
+
+```json
+{"device_id":"CVP_VIRTUAL_LAB_01","pressure":6.77,"unit":"mmHg","sensor_status":"simulated","timestamp":"2026-12-14T16:00:00Z"}
+```
+
+This route labels records as `source: simulation` and intentionally **does not set the physical ESP8266 status online** or apply the physical sensor calibration. Its prototype alert limits are independent from the lab's training LED thresholds. Change the default development token for network use; do not expose the HTTP prototype unauthenticated on the public Internet.
+
