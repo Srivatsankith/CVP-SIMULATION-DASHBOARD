@@ -52,6 +52,33 @@ http.createServer(async (req, res) => {
         return send(res, 200, { acquisition_interval_seconds: Number(db.settings?.interval || 1), normal_low_cmH2O: Number(db.settings?.normalLow ?? 6), normal_high_cmH2O: Number(db.settings?.normalHigh ?? 10), critical_deviation_cmH2O: Number(db.settings?.critical ?? 0.9), calibration: db.calibration });
       }
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, { readings: db.readings.slice(-3000), sessions: db.sessions, calibration: db.calibration, settings: db.settings, device: db.device || { online: false, lastSeen: null } });
+      // Hardware-lab samples are synthetic. Do not report ESP8266 sensor status online.
+      if (req.method === 'GET' && url.pathname === '/api/simulator/status') {
+        return send(res, 200, { available: true, source: 'simulation', unit: 'cmH2O' });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/simulator/readings') {
+        if (req.headers.authorization !== `Bearer ${deviceToken}`) return send(res, 401, { error: 'Invalid simulator/device token' });
+        const body = await jsonBody(req);
+        if (!body || typeof body !== 'object' || typeof body.pressure !== 'number' || !Number.isFinite(body.pressure) ||
+            Math.abs(body.pressure) > 200 || !['mmHg', 'cmH2O'].includes(body.unit)) {
+          return send(res, 400, { error: 'Simulation pressure must be finite, within ±200, and use mmHg or cmH2O.' });
+        }
+        const rawCm = body.unit === 'mmHg' ? body.pressure * 1.35951 : body.pressure;
+        const receivedAt = new Date().toISOString();
+        const reading = {
+          id: crypto.randomUUID(),
+          deviceId: String(body.device_id || 'CVP_VIRTUAL_LAB_01').slice(0, 80),
+          raw: rawCm, value: rawCm, unit: 'cmH2O',
+          timestamp: body.timestamp && !Number.isNaN(Date.parse(body.timestamp)) ? new Date(body.timestamp).toISOString() : receivedAt,
+          receivedAt, source: 'simulation', sensorStatus: 'simulated'
+        };
+        db.readings.push(reading);
+        db.readings = db.readings.slice(-20000);
+        // db.device is intentionally unchanged: simulation must not impersonate physical hardware.
+        await persist();
+        broadcast({ type: 'reading', reading });
+        return send(res, 201, reading);
+      }
       if (req.method === 'POST' && url.pathname === '/api/readings') {
         if (req.headers.authorization !== `Bearer ${deviceToken}`) return send(res, 401, { error: 'Invalid device token' });
         const body = await jsonBody(req);
