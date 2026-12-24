@@ -1,0 +1,18 @@
+# Runtime data and local secrets
+data/*.json
+.env
+.env.*
+!.env.example
+
+# Dependencies and Python caches
+node_modules/
+**/__pycache__/
+**/.venv/
+
+# PhysioNet waveform source data (download separately)
+dataset/
+
+# Local data derivatives and generated ML artifacts
+ML Prediction/data/
+ML Prediction/models/
+ML Prediction/outputs/
